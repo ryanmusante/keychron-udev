@@ -1,9 +1,9 @@
 #!/usr/bin/env fish
-# keychron-udev.fish 1.6.0 (2026-09-27): udev access for Keychron Launcher (WebHID) and DFU (WebUSB)
+# keychron-udev.fish 1.6.2 (2026-11-21): udev access for Keychron Launcher (WebHID) and DFU (WebUSB)
 # Externals but sudo use `command`: fish wraps diff; config.fish, read by scripts too, may alias any
 
 # ── SETTINGS ──
-set -g VERSION 1.6.0
+set -g VERSION 1.6.2
 set -g RULE 70-keychron.rules
 # 0x3434 is Keychron, 0x362D is Lemokey; see README
 set -g KC_VIDS 3434 362d
@@ -58,15 +58,17 @@ end
 
 function _usage -d 'Print the usage text to stdout'
     printf '%s\n' \
-        "keychron-udev.fish $VERSION: udev access for Keychron Launcher (WebHID) and DFU (WebUSB)" \
+        "keychron-udev.fish $VERSION" \
+        'udev access for Keychron Launcher (WebHID) and DFU (WebUSB)' \
         'Usage: keychron-udev.fish [-c|-i|-v|-u|-h|-V]' \
-        "  -c --check      (default) list matched devices, compare $RULE; no sudo" \
-        '  -i --install    dry-run, back up and diff, write, reload udev, re-add, verify' \
+        '  -c --check      (default) list matched devices, compare the rule; no sudo' \
+        '  -i --install    dry-run, back up and diff, write, reload, re-add, verify' \
         '  -v --verify     confirm rw on every matched hidraw node and DFU device' \
         "  -u --uninstall  back up and remove $RULE, then reload udev" \
         '  -h --help       this text' \
         '  -V --version    print the version' \
-        'Exit: 0 ok / 1 error / 2 usage or root / 3 preflight / 4 drift / 5 verify failed / 128+N signals'
+        'Exit: 0 ok / 1 error / 2 usage or root / 3 preflight / 4 drift' \
+        '      5 verify failed / 128+N signals'
 end
 
 # ── DEVICE READERS ──
@@ -173,9 +175,12 @@ function _save_aside -d 'Copy the installed rule under the state dir, print the 
     command mkdir -p -m 0700 -- $STATE_DIR; or _die 1 "cannot create $STATE_DIR"
     # milliseconds: two runs in one second would overwrite one backup
     set -l bak $STATE_DIR/(command date +%Y%m%dT%H%M%S.%3N)-$RULE.bak
-    # install not cp: umask-immune; sudo fallback for an unreadable rule
-    command install -m 0644 -- $RULE_PATH $bak 2>/dev/null
-    or sudo install -m 0644 -o (command id -u) -g (command id -g) -- $RULE_PATH $bak
+    # install not cp: umask-immune; sudo only for a rule the user cannot read
+    if test -r $RULE_PATH
+        command install -m 0644 -- $RULE_PATH $bak
+    else
+        sudo install -m 0644 -o (command id -u) -g (command id -g) -- $RULE_PATH $bak
+    end
     or _die 1 "backup failed: $bak"
     echo $bak
 end

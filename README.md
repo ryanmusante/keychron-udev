@@ -1,6 +1,6 @@
 # keychron-udev
 
-Version 1.6.0 (2026-09-27).
+Version 1.6.2 (2026-11-21).
 
 udev access for Keychron Launcher on Linux.
 
@@ -124,9 +124,11 @@ Ultra boards are not in this tree and are not covered.
 
 ## What `--install` Does
 
-1. Refuses root; checks `udevadm`, `sudo`, USB sysfs and the rules directory;
-   warns when `73-seat-late.rules` is missing; requires udev 258 or later.
-2. Takes a per-uid lock, authenticates with `sudo -v`.
+1. Refuses root; checks `udevadm` and USB sysfs; warns when
+   `73-seat-late.rules` is missing; checks `sudo` and the rules directory;
+   requires udev 258 or later.
+2. Takes a per-uid lock, lists the matched devices, authenticates with
+   `sudo -v`.
 3. Stages the candidate in a private temp directory and runs
    `sudo udevadm test --json=short -D <tmp> <node>` on every live hidraw node
    and DFU device. The JSON must list `uaccess` under `tags` and a queued
@@ -153,8 +155,8 @@ fish --no-execute keychron-udev.fish        # syntax gate
 sudo udevadm test --json=pretty /dev/hidrawN 2>/dev/null | jq '.tags, .queuedCommands'
 ```
 
-`jq` is optional. In Chrome, `chrome://device-log` lists every HID and USB access
-attempt with its error.
+`jq` is optional. In Chrome, `chrome://device-log` logs each failed HID or USB
+open with its error.
 
 ## Uninstall
 
@@ -189,7 +191,7 @@ the tag. Check `ls /usr/lib/udev/rules.d/73-seat-late.rules` and any override in
 **Verification fails over SSH.** The ACL goes to the active local seat session.
 Run the script from the desktop session that will run Chrome.
 
-**Install stops with "another run holds <dir>".** A previous run was killed
+**Install stops with "another run holds `<dir>`".** A previous run was killed
 before cleanup; remove the named directory with `rmdir`. A "cannot create"
 message instead means the parent is not writable, or a file sits at that name.
 

@@ -1,3 +1,14 @@
+1.6.2 (2026-11-21)
+------------------
+
+  - backup: retry as root only when the user cannot read the rule; any other
+    failed copy aborts; root no longer writes into an unwritable state dir
+  - usage: keep --help within 78 columns; the summary gets its own line and
+    the exit codes two; three lines ran 84 to 96 columns
+  - docs: backtick the lock and backup placeholders GitHub dropped as tags;
+    the --install steps match the code order; device-log shows failed opens
+
+
 1.6.0 (2026-09-27)
 ------------------
 
@@ -6,8 +17,6 @@
   - dry-run: name a node that vanished during the test, and stop blaming the
     candidate rule in the abort message
   - main: print an unexpected argument escaped, so an empty one shows as ''
-  - docs: a Bluetooth board is unmatched because no Keychron or Lemokey USB
-    device sits above its hidraw node
 
 
 1.5.0 (2026-09-27)
@@ -110,7 +119,7 @@
   - install: clear a stale .rules.tmp; leave an identical file untouched or
     back up a differing one (0644) with a diff; write via .tmp + mv -T; reload
   - install: back up a rule the invoking user cannot read with sudo install
-    -m 0600 -o <uid> -g <gid>; abort before writing if it cannot be copied
+    `-m 0600 -o <uid> -g <gid>`; abort before writing if it cannot be copied
   - install: udevadm trigger --action=add --settle on the live nodes so the
     ACL lands without a replug; a failed write removes its .tmp
   - verify: read-write check as the invoking user on every Keychron hidraw

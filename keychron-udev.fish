@@ -1,9 +1,9 @@
 #!/usr/bin/env fish
-# keychron-udev.fish 1.6.2 (2026-11-21): udev access for Keychron Launcher (WebHID) and DFU (WebUSB)
+# keychron-udev.fish 1.6.3 (2026-11-26): udev access for Keychron Launcher (WebHID) and DFU (WebUSB)
 # Externals but sudo use `command`: fish wraps diff; config.fish, read by scripts too, may alias any
 
 # ── SETTINGS ──
-set -g VERSION 1.6.2
+set -g VERSION 1.6.3
 set -g RULE 70-keychron.rules
 # 0x3434 is Keychron, 0x362D is Lemokey; see README
 set -g KC_VIDS 3434 362d
@@ -36,7 +36,9 @@ function _msg -d 'Print a leveled line to stderr' --argument-names lvl
         test -n "$i"; and set c (set_color $map[(math $i + 1)])
         set r (set_color normal)
     end
-    printf '%s%-4s%s %s\n' "$c" $lvl "$r" "$argv[2..-1]" >&2
+    # names come from the device: no control character may reach the terminal
+    set -l text (string replace -ra -- '[\x00-\x1f\x7f-\x9f]' '?' "$argv[2..-1]")
+    printf '%s%-4s%s %s\n' "$c" $lvl "$r" "$text" >&2
     return 0
 end
 

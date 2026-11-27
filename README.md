@@ -1,6 +1,6 @@
 # keychron-udev
 
-Version 1.6.2 (2026-11-21).
+Version 1.6.3 (2026-11-26).
 
 udev access for Keychron Launcher on Linux.
 
@@ -58,7 +58,8 @@ hidraw node to test. Then open `https://launcher.keychron.com/` (Lemokey:
 
 Diagnostics go to stderr; stdout carries only `--help` and `--version`. Only
 `--install` and `--uninstall` write, and only the paths below. Color needs a
-terminal and is disabled by a non-empty `NO_COLOR` or `TERM=dumb`.
+terminal and is disabled by a non-empty `NO_COLOR` or `TERM=dumb`. A control
+character in a device name prints as `?`.
 
 ## Files
 
@@ -113,14 +114,15 @@ The hidraw lines cover every HID interface of either vendor on the USB bus, a
 Keychron or Lemokey USB device sits above their hidraw node.
 
 The ids come from Keychron's QMK fork, `github.com/Keychron/qmk_firmware`,
-measured on 2026-09-02 across its `2025q3`, `wireless_playground`,
-`hall_effect_playground` and `wls_2025q1` branches. `stm32-dfu` (`0483:df11`)
-is the bulk, the K2 HE included; `wb32-dfu` (`342d:dfa0`) is the Lemokey P1 Pro
-and a minority of Keychron boards; `at32-dfu` (`2e3c:df11`) is the AT32F405 8K
-series. `keyboards/keychron/q1v1` is `atmel-dfu` (`03eb:2ff4`) and deliberately
-absent: the Q1 V1 predates Launcher, and the pair would tag every ATmega32U4
-sitting in DFU mode. No board uses an APM32 or GD32V bootloader; the ZMK-based
-Ultra boards are not in this tree and are not covered.
+measured on 2026-11-26 across all 15 of its branches. `stm32-dfu`
+(`0483:df11`) is the bulk, the K2 HE and Q0 HE included; `wb32-dfu`
+(`342d:dfa0`) is the Lemokey P1 Pro and a minority of Keychron boards;
+`at32-dfu` (`2e3c:df11`) is the AT32F405 8K series. `keyboards/keychron/q1v1`
+is `atmel-dfu` (`03eb:2ff4`) and deliberately absent: the Q1 V1 predates
+Launcher, and the pair would tag every ATmega32U4 sitting in DFU mode. No board
+uses an APM32 or GD32V bootloader. The ZMK-based Ultra boards are not in this
+tree: their hidraw nodes match the `3434` line, but their flash path is
+unverified.
 
 ## What `--install` Does
 

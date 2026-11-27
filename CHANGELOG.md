@@ -1,3 +1,12 @@
+1.6.3 (2026-11-26)
+------------------
+
+  - output: print control characters in diagnostics as '?'; a device's
+    product or HID name reached the terminal raw, escape sequences included
+  - docs: ids re-measured on all 15 fork branches; the Q0 HE is stm32-dfu,
+    and the Ultra boards' hidraw nodes match the 3434 line
+
+
 1.6.2 (2026-11-21)
 ------------------
 
@@ -5,8 +14,6 @@
     failed copy aborts; root no longer writes into an unwritable state dir
   - usage: keep --help within 78 columns; the summary gets its own line and
     the exit codes two; three lines ran 84 to 96 columns
-  - docs: backtick the lock and backup placeholders GitHub dropped as tags;
-    the --install steps match the code order; device-log shows failed opens
 
 
 1.6.0 (2026-09-27)

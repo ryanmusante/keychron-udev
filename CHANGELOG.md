@@ -1,3 +1,30 @@
+1.7.0 (2026-12-06)
+------------------
+
+  - Match hidraw nodes by their USB HID bus and vendor. Match each supported
+    DFU USB device by its own attributes and device type. An existing 1.6.3
+    rule shows drift until the installer replaces it.
+  - Validate candidate syntax even without hardware. Run the live simulation as
+    the invoking user and check structured udev output, including the queued
+    uaccess builtin and the command's exit status.
+  - Return 5 when an explicit access check finds no nodes. Offline install
+    remains available. Report a target lost during live testing.
+  - Serialize writers with a system-wide advisory lock. Use unique staging on
+    the destination filesystem. The kernel releases the lock when its holder exits.
+  - Reserve unique private backups. Back up unreadable rules to a protected
+    root-owned file and stop on copy failure. Refuse symlinks and special rule files.
+  - Limit device replay by syspath and kernel name, excluding child interfaces.
+    Exclude USB hubs from board discovery and track boards across hotplug.
+  - Check ownership and write permissions on the system rules directory path.
+    Sanitize existing-rule diffs and retain embedded newlines in temporary paths.
+  - Retry a daemon reload if a previous uninstall already removed the rule.
+  - Document USB inventory, filesystem permissions, browser authorization and
+    model-specific firmware support. Add checks for the active seat and ACL.
+  - Release checks used Fish 3.6.0 and 4.9.3, systemd-udev 258 and 262.2,
+    and isolated device fixtures. The 1.6.3 upgrade preserved the old rule
+    in a backup. Physical hardware and browser pairing were outside these tests.
+
+
 1.6.3 (2026-11-26)
 ------------------
 

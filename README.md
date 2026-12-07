@@ -1,208 +1,134 @@
 # keychron-udev
 
-Version 1.6.3 (2026-11-26).
+**1.7.0 · 2026-12-06** · Linux device permissions for Keychron and Lemokey Launcher.
 
-udev access for Keychron Launcher on Linux.
+This Fish script installs `/etc/udev/rules.d/70-keychron.rules`. It grants the active local seat user read-write access to matching USB HID interfaces used by WebHID and to three USB bootloader IDs used by WebUSB. It also checks the installed rule and the device permissions your account actually has.
 
-## Overview
+## Quick start
 
-Keychron Launcher talks to the board over WebHID and to its DFU bootloader over
-WebUSB. Both need the browser to open a node Linux creates `root:root`:
-`/dev/hidrawN` (0600) and `/dev/bus/usb/BBB/DDD` (0664). Without a rule the
-Launcher stops at "HID device connected" and a flash stalls at 0 %.
-
-`keychron-udev.fish` installs `/etc/udev/rules.d/70-keychron.rules`, tagging both
-device classes `uaccess` so systemd-logind grants the active seat user a dynamic
-ACL. No `input` or `plugdev` group, no `MODE="0666"`, no per-user `GROUP=`. Vid
-`3434` is Keychron, `362d` Lemokey.
-
-## Requirements
-
-| Component  | Requirement                               | Notes |
-|------------|-------------------------------------------|-------|
-| OS         | Arch-based distro; udev >= 258 to install | `udevadm test -D` needs 258; the floor is `--install` only |
-| Shell      | fish >= 3.6                               | newest feature used: `path` (3.5) |
-| Privileges | sudo for `--install` and `--uninstall`    | |
-| Tools      | coreutils                                 | `id`, `install`, `mv -T`, `rm`, `rmdir`, `mkdir`, `mktemp`, `sha256sum`, `stat`, `cat`, `date` |
-| Optional   | diffutils                                 | diff display on drift and before overwriting a rule |
-| Browser    | native Chrome, Chromium or Edge           | Snap and Flatpak sandboxes need device access granted separately |
-| Keyboard   | any Launcher board or receiver            | vids `3434` and `362d` |
-
-## Quick Start
+From the extracted directory, open a terminal in the desktop session that runs your browser. Connect the keyboard with a USB **data** cable and select **Cable** mode if the board has a mode switch. A 2.4 GHz receiver can appear in the inventory even when the keyboard requires a cable for Launcher. Check the model’s connection requirements. [Keychron connection guide](https://www.keychron.com/blogs/news/how-to-remap-a-key-on-launcher)
 
 ```fish
-chmod 0755 keychron-udev.fish
-./keychron-udev.fish --check
-./keychron-udev.fish --install
+fish --no-config keychron-udev.fish --check
 ```
 
-Plug the board in with its toggle on Cable first, so the dry-run has a real
-hidraw node to test. Then open `https://launcher.keychron.com/` (Lemokey:
-`https://launcher.lemokey.com/`) in Chrome, Connect, and use Firmware Update.
+On a first install, exit code **4** means the rule is missing. If upgrading from 1.6.3, the revised match expressions also produce code 4. Review the rule or diff, then install from the same account.
 
-> [!CAUTION]
-> Do not unplug the cable during a flash, and do not put a second board into
-> bootloader mode at the same time: two bootloader entries in the WebUSB chooser
-> differ only by serial number.
+```fish
+# DANGER — installs a system-wide udev rule and reapplies it to matching devices.
+fish --no-config keychron-udev.fish --install
+```
 
-## Modes
+```fish
+fish --no-config keychron-udev.fish --check
+fish --no-config keychron-udev.fish --verify
+```
 
-| Flag                | Action | Elevates |
-|---------------------|--------|----------|
-| `-c`, `--check`     | default; list matched devices and USB-bus hidraw nodes, compare the installed rule | no       |
-| `-i`, `--install`   | dry-run, back up and diff an existing file, write, reload, re-add live nodes, verify | sudo     |
-| `-v`, `--verify`    | confirm read-write access on every matched hidraw node and DFU device | no       |
-| `-u`, `--uninstall` | back up and remove the rule, then reload udev | sudo     |
-| `-h`, `--help`      | usage | no       |
-| `-V`, `--version`   | version | no       |
+Open the Launcher for your brand in a current desktop Chrome, Edge or Opera browser. Click **Connect** and select the expected device. Opening its settings is enough to test the browser connection. For a firmware update, follow the vendor’s instructions for the exact model and keep the board connected throughout the update. [Keychron Launcher](https://launcher.keychron.com/) · [Lemokey Launcher](https://launcher.lemokey.com/) · [Lemokey’s firmware guide](https://www.lemokey.com/pages/how-to-factory-reset-or-use-the-launcher-web-app-to-flash-firmware-for-your-lemokey-keyboard)
 
-Diagnostics go to stderr; stdout carries only `--help` and `--version`. Only
-`--install` and `--uninstall` write, and only the paths below. Color needs a
-terminal and is disabled by a non-empty `NO_COLOR` or `TERM=dumb`. A control
-character in a device name prints as `?`.
+## Commands and requirements
 
-## Files
+| Command | What it checks or changes | Privilege |
+| --- | --- | --- |
+| `-c`, `--check` (default) | Lists detected devices and compares file contents, ownership and mode with the expected rule | User |
+| `-v`, `--verify` | Tests read and write access for the invoking account on detected hidraw and DFU nodes | User |
+| `-i`, `--install` | Validates the candidate, backs up a rule being replaced, installs, reloads and checks present devices | User with sudo |
+| `-u`, `--uninstall` | Backs up and removes the local rule, then reloads udev | User with sudo |
+| `-h`, `--help` · `-V`, `--version` | Prints usage or version to standard output | Any user |
 
-| Path | Purpose | Mode |
-|------|---------|------|
-| `/etc/udev/rules.d/70-keychron.rules` | the installed rule | 0644 root |
-| `/etc/udev/rules.d/70-keychron.rules.tmp` | write staging, inert to udev; removed on failure or by the next `--install` or `--uninstall` | 0644 root |
-| `$XDG_STATE_HOME/keychron-udev/<timestamp>-70-keychron.rules.bak` | backup of a replaced or removed rule; millisecond timestamp | 0644 |
-| `$XDG_RUNTIME_DIR/keychron-udev-<uid>.lock` | lock held during `--install` and `--uninstall` | dir |
-| `$TMPDIR/keychron-udev.XXXXXX/` | `--install` only: stages the candidate for the dry-run, removed on exit | 0700 dir |
+Help and version work without hardware or udev. Read-only checks require USB sysfs and no sudo. The target is an Arch or CachyOS desktop with Fish 3.6 or newer, GNU coreutils, Linux USB sysfs, systemd-udevd and systemd-logind with seat ACL support. Install and uninstall use `flock` from util-linux and `sudo`. Install also requires `jq` and systemd-udev **258 or later** for the extra rules directory used by `udevadm test`. GNU diffutils enables unified diffs. `lsusb` (usbutils) and `getfacl` (acl) are optional diagnostics. [udevadm manual](https://www.freedesktop.org/software/systemd/man/258/udevadm.html)
 
-`XDG_STATE_HOME` must be absolute; unset, empty or relative falls back to
-`~/.local/state`. `XDG_RUNTIME_DIR` falls back to `/tmp` when unset, empty,
-relative or not a directory; `TMPDIR` defaults to `/tmp`. The state directory
-is created 0700.
+```fish
+fish --version
+udevadm --version
+type -p flock jq sudo
+```
 
-## Exit Codes
+Run the script as your desktop user. The writer modes request elevation for specific operations. Diagnostics use standard error. A terminal enables color unless `NO_COLOR` is nonempty or `TERM=dumb`.
+
+## Devices covered
+
+| Device in its current mode | Identification | Node checked |
+| --- | --- | --- |
+| Keychron USB HID, including a matching receiver | HID bus `0003`, vendor `3434` | Each matching `/dev/hidrawN` |
+| Lemokey USB HID, including a matching receiver | HID bus `0003`, vendor `362d` | Each matching `/dev/hidrawN` |
+| STM32 DFU | USB device `0483:df11` | `/dev/bus/usb/BBB/DDD` |
+| WB32 DFU | USB device `342d:dfa0` | `/dev/bus/usb/BBB/DDD` |
+| AT32 DFU | USB device `2e3c:df11` | `/dev/bus/usb/BBB/DDD` |
+
+The hidraw rules use the HID parent’s USB bus and vendor. Discovery skips USB class-09 hubs when looking for boards and associates each board with hidraw nodes on its own USB interfaces. Bluetooth uses a different HID bus. All matching HID interfaces receive the tag, including interfaces beyond Launcher’s configuration channel. The DFU rules match a USB **device** by its own vendor and product attributes. Boards from other manufacturers can use the same bootloader IDs. An entry identifies the enumerated bootloader family, so confirm the physical board before a firmware update. Other bootloaders, including Atmel DFU, fall outside this ruleset. [QMK bootloader rules](https://github.com/qmk/qmk_udev/blob/main/50-qmk.rules) · [QMK bootloader guide](https://docs.qmk.fm/flashing) · [Linux hidraw documentation](https://www.kernel.org/doc/html/latest/hid/hidraw.html)
+
+The prefix `70-` makes the tags available before the standard `73-seat-late.rules` queues the `uaccess` builtin. The seat policy assigns the active user an ACL on each tagged node. Group membership, another rule or a sandbox can independently affect what an application can open. [udev rule ordering and directory precedence](https://www.freedesktop.org/software/systemd/man/latest/udev.html) · [Seat access semantics](https://www.freedesktop.org/software/systemd/man/latest/sd-login.html)
+
+## Installation and backups
+
+1. The installer takes an advisory lock on the rules directory to serialize this script’s install and uninstall operations across users. It inventories the current targets. It stages the generated rule and runs `udevadm verify` as the invoking user. This check also runs when no device is connected. With no live target, the installer warns if the standard seat rule is missing, masked or empty.
+2. For a connected target it simulates an add event with the staged rule and the system’s other rules. It checks the process exit status and reads the JSON tag list (`currentTags` when available, otherwise `tags`). It requires `uaccess` and a queued `uaccess` **builtin**. A failed simulation stops installation before replacement.
+3. The script clears the fixed `70-keychron.rules.tmp` left by an older release. A current, root-owned regular file at mode `0644` keeps its contents. For a replacement or removal the script saves the old contents first. A backup failure stops the change. It refuses to follow an installed-rule symlink, including a dangling link or a deliberate `/dev/null` mask, and refuses other non-regular targets.
+4. For a changed rule the script stages a root-owned file in the destination filesystem and renames it into place. It reloads udev, requests add events by device path and exact kernel name to exclude descendant interfaces, and checks access as the invoking user.
+5. An install with no matching hardware can complete after static validation. Connect the device and run `--verify` for the live result. A USB device with either configured vendor ID and no matching hidraw node makes live verification incomplete, as does a DFU device without a usable USB address. This also applies when another device passes. If a device seen at the start disappears, reconnect it and repeat the check.
+
+| File or location | Purpose |
+| --- | --- |
+| `/etc/udev/rules.d/70-keychron.rules` | Active local rule, owned by root at mode `0644` |
+| `$XDG_STATE_HOME/keychron-udev/` | User-owned backups of readable regular files, mode `0600`. Named `YYYYMMDDTHHMMSS-70-keychron.rules.<random>.bak` |
+| `/etc/udev/rules.d/` | Root-only backup of an unreadable rule, mode `0600`, named `.70-keychron.rules.<random>.bak` |
+| `$TMPDIR/keychron-udev.<random>/` | Candidate used by the simulator. Unset, empty or relative `TMPDIR` selects `/tmp`. |
+| `/etc/udev/rules.d/70-keychron.rules.<random>.tmp` | Same-filesystem staging for atomic rename |
+
+The script prints the backup path. An unset, empty or relative `XDG_STATE_HOME` selects `~/.local/state`. The `keychron-udev` backup directory must be a real directory owned by the invoking user at mode `0700`. The installer creates it when needed. Backups preserve file contents. When restoring custom policy, review the saved copy and set its intended owner and mode. The system rules directory and its parent directories must be root-owned and lack group or other write permission. The writer refuses a symlink in this directory path. A power loss or SIGKILL during publication can leave an inert random-name staging file. Files ending in `.bak` or `.tmp` are ignored by udev. [udev rules files](https://www.freedesktop.org/software/systemd/man/latest/udev.html)
+
+## Exit status
 
 | Code | Meaning |
-|------|---------|
-| 0 | ok |
-| 1 | error: temp dir, staging, dry-run, backup, stale `.tmp`, write, remove, reload or lock failure |
-| 2 | usage error, or run as root |
-| 3 | preflight: missing `udevadm`, `sudo`, USB sysfs or rules dir; udev < 258 for `--install`; sudo authentication failed |
-| 4 | drift (`--check`): rule missing, not a root-owned 0644 regular file, unreadable, or differing from the expected text |
-| 5 | verify failed: a node is not readable and writable for the user |
-| 129, 130, 143 | SIGHUP, SIGINT, SIGTERM after cleanup |
+| --- | --- |
+| 0 | Requested operation completed. An offline install reports that device access still needs verification. |
+| 1 | Operational failure such as lock contention, validation failure, backup, write, removal or reload error. Check the diagnostic for the stage reached. |
+| 2 | Invalid invocation, or an operational mode launched as root. |
+| 3 | A required dependency, system prerequisite or sudo authentication failed. |
+| 4 | `--check` found a missing rule or drift in file contents, type, mode or ownership. |
+| 5 | Live access could not be verified. Explicit `--verify` also returns 5 when there is no matching node. |
+| 129 / 130 / 143 | SIGHUP / SIGINT / SIGTERM delivered to the script. |
 
-## The Rule
-
-```
-# 70-keychron.rules: written by keychron-udev.fish. Keep the number below 73:
-# 73-seat-late.rules is what turns the uaccess tag into an ACL.
-# Launcher (WebHID): raw HID on Keychron and Lemokey USB devices
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3434", TAG+="uaccess"
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="362d", TAG+="uaccess"
-# Launcher firmware flash (WebUSB): the bootloaders a board re-enumerates as
-SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", TAG+="uaccess"
-SUBSYSTEM=="usb", ATTRS{idVendor}=="342d", ATTRS{idProduct}=="dfa0", TAG+="uaccess"
-SUBSYSTEM=="usb", ATTRS{idVendor}=="2e3c", ATTRS{idProduct}=="df11", TAG+="uaccess"
-```
-
-> [!WARNING]
-> The file number is load-bearing. `73-seat-late.rules` runs the `uaccess`
-> builtin, and it only sees tags added by files that sort before it. A
-> `99-keychron.rules` with `TAG+="uaccess"` alone does nothing; the popular
-> 99-numbered guides work only because they also set `MODE="0666"`, or a
-> `GROUP=` the user belongs to.
-
-The hidraw lines cover every HID interface of either vendor on the USB bus, a
-2.4 GHz receiver included. Bluetooth-attached boards are never matched: no
-Keychron or Lemokey USB device sits above their hidraw node.
-
-The ids come from Keychron's QMK fork, `github.com/Keychron/qmk_firmware`,
-measured on 2026-11-26 across all 15 of its branches. `stm32-dfu`
-(`0483:df11`) is the bulk, the K2 HE and Q0 HE included; `wb32-dfu`
-(`342d:dfa0`) is the Lemokey P1 Pro and a minority of Keychron boards;
-`at32-dfu` (`2e3c:df11`) is the AT32F405 8K series. `keyboards/keychron/q1v1`
-is `atmel-dfu` (`03eb:2ff4`) and deliberately absent: the Q1 V1 predates
-Launcher, and the pair would tag every ATmega32U4 sitting in DFU mode. No board
-uses an APM32 or GD32V bootloader. The ZMK-based Ultra boards are not in this
-tree: their hidraw nodes match the `3434` line, but their flash path is
-unverified.
-
-## What `--install` Does
-
-1. Refuses root; checks `udevadm` and USB sysfs; warns when
-   `73-seat-late.rules` is missing; checks `sudo` and the rules directory;
-   requires udev 258 or later.
-2. Takes a per-uid lock, lists the matched devices, authenticates with
-   `sudo -v`.
-3. Stages the candidate in a private temp directory and runs
-   `sudo udevadm test --json=short -D <tmp> <node>` on every live hidraw node
-   and DFU device. The JSON must list `uaccess` under `tags` and a queued
-   `uaccess` builtin under `queuedCommands`; any failure aborts before a
-   write. With no live node the rule is written unverified, after a warning.
-4. Removes a stale `70-keychron.rules.tmp`, aborting if it cannot; leaves the
-   rule untouched when it is a root-owned 0644 regular file with the expected
-   text.
-5. Backs any other rule up to the state directory and shows the diff; a rule
-   that cannot be copied aborts before a write.
-6. Installs to `70-keychron.rules.tmp` (0644) and renames with `mv -T`, which
-   also replaces a symlink; a failed write removes the temporary file.
-7. Runs `sudo udevadm control --reload`, then
-   `sudo udevadm trigger --action=add --settle` on the live nodes; a failed
-   trigger is a warning, and a replug applies the rule.
-8. Runs the `--verify` checks.
-
-## Verification
-
-```fish
-fish --no-execute keychron-udev.fish        # syntax gate
-./keychron-udev.fish --check
-./keychron-udev.fish --verify
-sudo udevadm test --json=pretty /dev/hidrawN 2>/dev/null | jq '.tags, .queuedCommands'
-```
-
-`jq` is optional. In Chrome, `chrome://device-log` logs each failed HID or USB
-open with its error.
-
-## Uninstall
-
-`./keychron-udev.fish --uninstall` copies the rule to the state directory,
-removes it and any stale `70-keychron.rules.tmp`, and reloads udev. Existing
-nodes keep their ACL until re-added: replug the board or reboot. By hand:
-
-```fish
-sudo rm /etc/udev/rules.d/70-keychron.rules
-sudo udevadm control --reload
-```
+`--check` can pass without any keyboard attached. A successful `--verify` means the current account has read and write permission on the nodes present at that time. A keyboard in normal mode and the same board in DFU mode enumerate separately. A pass in one mode establishes access only for that mode.
 
 ## Troubleshooting
 
-**Launcher says "HID device connected" and stops.** The browser could not open
-`/dev/hidrawN`. Run `--verify`; a FAIL line names the node. Re-run `--install`,
-or replug the board.
+| Observation | What to check |
+| --- | --- |
+| Rule matches, but no hidraw or DFU node appears | Use a data cable and Cable mode. Inspect `lsusb` and compare IDs with the table. If USB sees the board but Linux exposes no hidraw node, check the HID binding. |
+| The rule has drifted | Inspect `--check`. A symlink can represent a deliberate local mask. Review it before deciding whether to replace the administrator’s policy. |
+| Rule validation or the live simulation fails | Read the named failing stage. Check the udev version, rule order and local overrides of `73-seat-late.rules`. |
+| Install reports a reload error | The file may already be installed. Correct the daemon issue and repeat the same command. |
+| Access fails with a device connected | Reconnect the device, verify from the active desktop account, then inspect the node’s ACL and the session’s seat. An SSH shell uses its account’s permissions. A local login session must be active for this ACL. |
+| The browser cannot open a device that passes `--verify` | Check the browser’s site permission and chooser. Try the vendor-supported native browser. Snap and Flatpak device policies can further restrict access. Chrome records device events at `chrome://device-log`. |
+| Firmware mode stops at 0% | Before starting another update, identify the device currently present with `lsusb`, `--check` and `--verify`. Compare its bootloader ID with the table and the model-specific vendor guide. |
+| Another install or uninstall is running | Let it finish, then retry. The kernel releases the directory lock when the holder exits. |
 
-**Flash stalls at 0 %.** Run `--check` while the board sits in bootloader mode;
-a `dfu` line names the pair it enumerated as. No `dfu` line means a bootloader
-this rule does not cover: open an issue with the `lsusb` output.
+Read-only diagnostics follow. In the last command, substitute the **actual** node printed by `--check` for `/dev/hidraw0`.
 
-**Chrome is a Flatpak.** `flatpak override --user --device=all com.google.Chrome`.
+```fish
+lsusb
+loginctl show-session self --property=Active --property=Remote --property=Seat
+getfacl --absolute-names /dev/hidraw0
+```
 
-**Board is in Bluetooth mode.** Switch the toggle to Cable, or to 2.4 GHz with
-the receiver plugged in.
+To inspect rule evaluation on an installed system, use the same observed device path. Look for `uaccess` in the reported tag list and an entry with type `builtin` and command `uaccess`. The debug log goes to standard error. The JSON describes what the simulated add event would schedule.
 
-**Dry-run fails with "no uaccess builtin".** `73-seat-late.rules` does not see
-the tag. Check `ls /usr/lib/udev/rules.d/73-seat-late.rules` and any override in
-`/etc/udev/rules.d/`.
+```fish
+udevadm test --json=short /dev/hidraw0 | jq '{tags: (.currentTags // .tags // []), queuedCommands}'
+```
 
-**Verification fails over SSH.** The ACL goes to the active local seat session.
-Run the script from the desktop session that will run Chrome.
+## Uninstall and verify
 
-**Install stops with "another run holds `<dir>`".** A previous run was killed
-before cleanup; remove the named directory with `rmdir`. A "cannot create"
-message instead means the parent is not writable, or a file sits at that name.
+```fish
+# DANGER — backs up and removes the local rule, then reloads udev.
+fish --no-config keychron-udev.fish --uninstall
+```
 
-## Security Notes
+Close Launcher and reconnect the board after removal so udev processes a fresh device. Other active rules can still grant access. If a reload failed after removal, repeat `--uninstall` to retry. A subsequent `--check` should report the local rule missing and return **4**.
 
-The hidraw lines grant the seat user read-write access to every HID interface of
-both vendors, not only the raw-HID interface the Launcher uses; each DFU pair
-also matches a bare development board carrying the same MCU. On a single-user
-desktop that is the accepted trade-off. logind removes the ACL when the session
-stops being active. The one privileged write outside `/etc/udev/rules.d` is the
-backup: a rule the invoking user cannot read is copied with `sudo install` to
-`$XDG_STATE_HOME/keychron-udev`, owned by that user at 0644.
+```fish
+fish --no-config keychron-udev.fish --check
+echo $status
+```
